@@ -7,22 +7,22 @@ KenFinch.ca is the website for Ken Finch, an Oakville, Ontario real estate broke
 ### For Home Buyers
 
 *   **Two-minute pre-approval check:** A multi-step form (`BuyerLeadForm`) on the home page, `/buy`, `/mortgage`, every neighbourhood page and every buyer blog post. No credit check; captures plans, rough finances and contact details.
-*   **Unified lead pipeline (`src/lib/leads`, `src/app/actions/leads.ts`):** every form (pre-approval, contact, valuation expert opinion, exit popup) calls `createLead`, which validates, stores one document in the `leads` Firestore collection via the Admin SDK, emails Ken with `geoff.radian6@gmail.com` BCC'd, emails the lead a confirmation, texts Ken and the lead when Twilio is configured, and schedules a 48-hour "did Ken reach you?" check-in (cancelled when Ken marks the lead Contacted in /ken). Check-in replies (one-click email links or SMS YES/NO via `/api/twilio/inbound`) are recorded on the lead; a "no" nudges Ken immediately.
-*   **Hourly automation (`/api/cron/leads`, called by `.github/workflows/lead-automation.yml`):** sends due check-ins during Toronto daytime and a daily 8am digest (new leads, untouched leads older than one business day, "no" replies, follow-ups due) to Geoff and Ken. Secured by the `CRON_SECRET` secret (Secret Manager + GitHub secret).
+*   **Unified lead pipeline (`src/lib/leads`, `src/app/actions/leads.ts`):** every form (pre-approval, contact, valuation expert opinion, exit popup) calls `createLead`, which validates, stores one document in the `leads` Postgres table, emails Ken with `geoff.radian6@gmail.com` BCC'd, emails the lead a confirmation, texts Ken and the lead when Twilio is configured, and schedules a 48-hour "did Ken reach you?" check-in (cancelled when Ken marks the lead Contacted in /ken). Check-in replies (one-click email links or SMS YES/NO via `/api/twilio/inbound`) are recorded on the lead; a "no" nudges Ken immediately.
+*   **Hourly automation (`/api/cron/leads`, called by `.github/workflows/lead-automation.yml`):** sends due check-ins during Toronto daytime and a daily 8am digest (new leads, untouched leads older than one business day, "no" replies, follow-ups due) to Geoff and Ken. Secured by the `CRON_SECRET` secret (host environment variable + GitHub secret).
 *   **Lead inbox at `/ken`:** every lead with status, notes, next follow-up date, check-in result and delivery errors; "Needs attention" filter surfaces leads Ken has not touched.
-*   **Express Mortgage hand-off:** On success the buyer is offered a "Continue to secure application" button that opens Ken's Finmo signup URL with `brokerId`, `brokerName`, and `externalId=<Firestore lead id>` so Ken can match the application to the site lead. The URL is built in `src/lib/site.ts`.
+*   **Express Mortgage hand-off:** On success the buyer is offered a "Continue to secure application" button that opens Ken's Finmo signup URL with `brokerId`, `brokerName`, and `externalId=<lead id>` so Ken can match the application to the site lead. The URL is built in `src/lib/site.ts`.
 *   **Buyer landing pages:** `/buy` (buyer representation) and `/mortgage` (pre-approval, 2026 rules, FAQ).
 *   **Neighbourhood buyer guides:** Twelve Oakville neighbourhoods with price ranges, schools, commute, "best for", and Ken's buying tip.
 *   **Buyer & mortgage guides:** Categorised blog (`buying`, `mortgage`, `market`, `selling`) with first-time buyer, pre-approval, closing cost and city-comparison guides.
 
 ### For Home Sellers
 
-*   **Instant AI home valuation** at `/sell` (Gemini via Genkit) with an expert-opinion request that emails Ken.
+*   **Home valuation request** at `/sell`: property details and contact details go to Ken, who prepares a comparative market analysis. There is no automated estimate. Address suggestions come from Geoapify through `/api/address`.
 *   **Seller's Guide PDF** gated behind email capture on seller pages.
 
 ### For Ken
 
-*   **Analytics dashboard** at `/ken` (password protected): GA4 traffic, contact-form, valuation and mortgage-lead counts, and a merged recent-leads table.
+*   **Dashboard** at `/ken` (password protected, `DASHBOARD_PASSWORD`, no default): contact-form, valuation and mortgage-lead counts, the lead inbox and the contact database. GA4 traffic appears when `GA4_SERVICE_ACCOUNT_JSON` is set.
 
 ## Compliance notes
 
@@ -30,10 +30,22 @@ Every mortgage-related page renders `MortgageDisclosure` (brokerage authorized n
 
 ## Technology Stack
 
-This project leverages a modern, robust tech stack for a high-performance, scalable, and feature-rich user experience:
-
 *   **Framework:** [Next.js](https://nextjs.org/) with React & TypeScript (App Router)
-*   **Styling:** [Tailwind CSS](https://tailwindcss.com/) with [ShadCN UI](https://ui.shadcn.com/) for a beautiful and consistent component library.
-*   **Backend & Database:** [Firebase](https://firebase.google.com/) for Authentication and Firestore DB.
-*   **Generative AI:** [Google's Gemini models](https://deepmind.google.com/technologies/gemini/) via [Genkit](https://firebase.google.com/docs/genkit) for the AI home valuation feature.
-*   **Hosting:** Deployed on [Firebase App Hosting](https://firebase.google.com/docs/hosting).
+*   **Styling:** [Tailwind CSS](https://tailwindcss.com/) with [ShadCN UI](https://ui.shadcn.com/)
+*   **Database:** PostgreSQL (`pg`). Leads and contacts are JSONB documents; schema in `db/schema.sql`, access in `src/lib/db.ts`, `src/lib/docstore.ts` and the `store.ts` files.
+*   **Email / SMS:** [Resend](https://resend.com/), optional [Twilio](https://www.twilio.com/)
+*   **Address suggestions:** [Geoapify](https://www.geoapify.com/) (optional)
+*   **Hosting:** [Vercel](https://vercel.com/), deployed by its Git integration (`master` is production). The hourly lead automation is a GitHub Actions schedule that calls `/api/cron/leads`.
+
+The site ran on Firebase (App Hosting, Firestore, Auth) with Gemini and Google Maps until December 2026. `docs/MIGRATION.md` covers the move, including how to copy the data out of Firestore.
+
+## Running locally
+
+```
+cp .env.example .env.local     # set DATABASE_URL and DASHBOARD_PASSWORD at least
+npm install
+npm run db:migrate             # creates the tables (safe to re-run)
+npm run dev                    # http://localhost:9002
+```
+
+Checks: `npm run typecheck`, `npm run test:unit` (includes the database stores, run on an in-process Postgres; set `TEST_DATABASE_URL` to run them against a real scratch database), `npm run build`, and the Playwright suite in `e2e/` (`TEST_BASE_URL=http://localhost:9002 npm run test:e2e`).

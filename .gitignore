@@ -1,7 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -37,11 +37,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-.genkit/*
 .env*
+!.env.example
+!.env.test.example
 
-# firebase
-firebase-debug.log
-firestore-debug.log.firebase/
-.env.test
-.env.test
+# data exported from Firestore during the move (contains leads and contacts)
+firestore-export*.json
+serviceAccount*.json

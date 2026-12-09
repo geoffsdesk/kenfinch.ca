@@ -48,7 +48,7 @@ const FAQS = [
   },
   {
     q: 'What services does Ken Finch offer?',
-    a: 'Buyer representation, mortgage pre-approvals and financing (purchases, refinances, renewals), a free AI-powered home valuation, comparative market analysis, and full listing representation for sellers.',
+    a: 'Buyer representation, mortgage pre-approvals and financing (purchases, refinances, renewals), a free home valuation, comparative market analysis, and full listing representation for sellers.',
   },
   {
     q: 'How can I contact Ken Finch?',

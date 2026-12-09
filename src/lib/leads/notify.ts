@@ -80,7 +80,7 @@ export function sourceLabel(lead: LeadRecord): string {
     case 'valuation-gated':
       return 'valuation gate';
     case 'valuation-expert-opinion':
-      return 'expert opinion';
+      return 'valuation request';
     case 'affordability-form':
       return 'affordability';
     case 'renewal-form':
@@ -142,14 +142,16 @@ export function kenNotificationHtml(lead: LeadRecord, leadId: string): string {
       <p style="background:${gated ? '#eef2ff' : '#f0fdf4'};border:1px solid ${gated ? '#c7d2fe' : '#bbf7d0'};padding:8px 12px;border-radius:6px;font-size:14px">
         ${gated
           ? '<strong>Gate lead.</strong> They unlocked the exact AI figure with their contact details. Reply with the three most recent comparable sales and whether the AI looks high or low (KEN-PLAYBOOK, "Gate lead comps template"). Target: within 1 hour, 9:00 to 20:00.'
-          : '<strong>Expert opinion requested.</strong> They want a full comparative market analysis.'}
+          : '<strong>Valuation requested.</strong> They want a comparative market analysis.'}
       </p>
-      <h3>AI valuation</h3>${rows([
+      <h3>Property</h3>${rows([
         ['Address', d.address],
-        ['Estimated value', typeof d.estimate === 'number' ? `$${d.estimate.toLocaleString()}` : 'n/a'],
-        ['Confidence', typeof d.confidence === 'number' ? `${Math.round(d.confidence * 100)}%` : 'n/a'],
+        // Leads from before the estimate tool was retired carry an automated figure; newer ones do not.
+        ...(typeof d.estimate === 'number' ? [['Automated estimate', `$${d.estimate.toLocaleString()}`] as [string, unknown]] : []),
+        ...(typeof d.confidence === 'number' ? [['Confidence', `${Math.round(d.confidence * 100)}%`] as [string, unknown]] : []),
       ])}
-      <h3>Property details</h3>${rows(Object.entries(prop).map(([k, v]) => [k, String(v)]))}`;
+      <h3>Property details</h3>${rows(Object.entries(prop).map(([k, v]) => [k, String(v)]))}
+      ${d.message ? `<h3>Message</h3><p>${esc(d.message)}</p>` : ''}`;
   } else {
     body = rows([['Requested', (d.asset as string) || '']]);
   }
@@ -195,7 +197,7 @@ export function leadConfirmationHtml(lead: LeadRecord): string {
     return wrap(`Ken's Never List for Oakville sellers`, `
       <p style="font-size:15px;line-height:1.6">Hi ${esc(first)}, here is the complete list from the video: the seven things I would never do selling my own house.</p>
       <ol style="font-size:15px;line-height:1.7;padding-left:22px">${SELLER_NEVER_LIST.map((item) => `<li style="margin:6px 0">${esc(item)}</li>`).join('')}</ol>
-      <p style="font-size:15px;line-height:1.6">If you want to know what your own house would list for, the <a href="${SITE_URL}/sell#valuation-tool">free valuation tool</a> takes a minute, or reply to this email and I will tell you what I see on your street.</p>
+      <p style="font-size:15px;line-height:1.6">If you want to know what your own house would list for, the <a href="${SITE_URL}/sell#valuation-tool">free valuation request</a> takes a minute, or reply to this email and I will tell you what I see on your street.</p>
       ${signature(lead)}
     `, footer);
   }
@@ -206,7 +208,7 @@ export function leadConfirmationHtml(lead: LeadRecord): string {
       : lead.type === 'valuation'
         ? lead.source === 'valuation-gated'
           ? 'your home valuation request'
-          : 'your request for an expert opinion on your home value'
+          : 'your home valuation request'
         : lead.source === 'affordability-form'
           ? 'your affordability report request'
           : lead.source === 'renewal-form'

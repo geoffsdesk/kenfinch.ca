@@ -58,7 +58,7 @@ export function ContactForm() {
   async function onContactSubmit(values: z.infer<typeof contactSchema>) {
     form.clearErrors();
     try {
-        // Unified lead pipeline: Firestore + Ken email (BCC oversight) +
+        // Unified lead pipeline: database + Ken email (BCC oversight) +
         // confirmation to the sender + 48h check-in scheduling.
         const res = await submitLead({
             type: 'contact',

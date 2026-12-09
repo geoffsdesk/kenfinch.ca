@@ -10,7 +10,7 @@ import { Footer } from '@/components/footer';
 
 export const metadata: Metadata = {
   title: 'Sell Your Condo Fast in Oakville | Ken Finch Real Estate',
-  description: 'Need to sell your Oakville condo quickly? Get a free AI-powered condo valuation, expert pricing strategy, and targeted marketing to sell your condo fast at the best price.',
+  description: 'Need to sell your Oakville condo quickly? Get a free condo valuation from Ken, expert pricing strategy, and targeted marketing to sell your condo fast at the best price.',
   keywords: [
     'quick sale condo oakville',
     'sell condo oakville',
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   ],
   openGraph: {
     title: 'Sell Your Condo Fast in Oakville | Ken Finch',
-    description: 'Expert condo selling strategies tailored for Oakville. Free AI valuation included.',
+    description: 'Expert condo selling strategies tailored for Oakville. Free valuation included.',
   },
 };
 
@@ -189,15 +189,15 @@ export default function SellCondoOakvillePage() {
           </div>
         </section>
 
-        {/* AI Valuation Tool */}
+        {/* Valuation request */}
         <section id="condo-valuation" className="w-full py-16 md:py-20 bg-secondary/30">
           <div className="container px-4 md:px-6 max-w-4xl mx-auto">
             <div className="text-center mb-10">
-              <p className="text-sm font-semibold uppercase tracking-widest text-primary mb-3">Free Tool</p>
+              <p className="text-sm font-semibold uppercase tracking-widest text-primary mb-3">Free Valuation</p>
               <h2 className="font-headline text-3xl font-bold">What Is Your Condo Worth?</h2>
               <p className="mt-3 text-muted-foreground max-w-2xl mx-auto">
-                Get an instant AI-powered estimate for your Oakville condo. Enter your details below for a
-                free valuation based on the latest market data.
+                Enter your details below and Ken will prepare a free valuation of your Oakville condo
+                based on the latest market data.
               </p>
             </div>
             <HomeValuation />
@@ -224,7 +224,7 @@ export default function SellCondoOakvillePage() {
           <div className="container px-4 md:px-6 max-w-3xl mx-auto text-center">
             <h2 className="font-headline text-3xl font-bold">Ready to Sell Your Condo?</h2>
             <p className="mt-3 text-muted-foreground">
-              Contact Ken Finch for a personalised condo market analysis, or try the free AI valuation tool above.
+              Contact Ken Finch for a personalised condo market analysis, or request a free valuation above.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center mt-8">
               <Button asChild size="lg">

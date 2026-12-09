@@ -53,7 +53,7 @@ const FINMO_BROKER_ID = '05293159-120d-4019-aa51-5ca60e1acc65';
 /**
  * Build the Express Mortgage application URL. Finmo reads `brokerId` /
  * `brokerName` so the application lands on Ken, and stores `externalId` on
- * the borrower record — we pass our Firestore lead ID so Ken can match the
+ * the borrower record — we pass our lead ID so Ken can match the
  * application to the kenfinch.ca lead.
  */
 export function finmoApplicationUrl(externalId?: string): string {

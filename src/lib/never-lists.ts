@@ -42,12 +42,3 @@ export const NEWCOMER_NEVER_LIST = [
   "Take one bank's answer as the market's answer.",
   'Forget the paper trail. Savings held outside Canada need 90 days of statements before a lender counts them.',
 ] as const;
-
-/**
- * Why the valuation tool asks for contact details before the exact figure.
- * Default assumes Ken sends three recent comparable sales (KEN-PLAYBOOK.md,
- * "Gate lead comps template"). Swap to GATE_REASON_ALT if Ken declines the
- * comps work.
- */
-export const GATE_REASON = 'Ken will send the three most recent sales near you and tell you if the AI is high or low.';
-export const GATE_REASON_ALT = 'Ken will tell you if the AI estimate looks high or low for your street.';

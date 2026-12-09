@@ -100,7 +100,7 @@ function buildDoc(input: LeadInput, request: LeadRequestMeta | null, emailKey: s
         email: input.email,
         phone: input.phone || null,
         hot: false,
-        summary: `${input.address}${typeof input.estimate === 'number' ? ` · AI est. $${input.estimate.toLocaleString()}` : ''}`,
+        summary: `${input.address}${typeof input.estimate === 'number' ? ` · est. $${input.estimate.toLocaleString()}` : ''}`,
         details: { address: input.address, estimate: input.estimate ?? null, confidence: input.confidence ?? null, property: input.property ?? {}, message: input.message ?? '' },
       };
     case 'popup':

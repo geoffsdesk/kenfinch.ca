@@ -170,7 +170,7 @@ export default function NeighborhoodsPage() {
               </Button>
             </div>
             <p className="mt-6 text-sm text-muted-foreground">
-              Selling in Oakville? <Link href="/sell#valuation-tool" className="text-primary font-medium hover:underline">Get a free AI home valuation</Link>.
+              Selling in Oakville? <Link href="/sell#valuation-tool" className="text-primary font-medium hover:underline">Request a free home valuation</Link>.
             </p>
           </div>
         </section>

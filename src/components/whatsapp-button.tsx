@@ -6,7 +6,7 @@ import { trackWhatsAppClick } from '@/lib/analytics';
 import { CONTACT } from '@/lib/site';
 
 /** Paths where the floating button should not appear. */
-const HIDDEN_ON = ['/ken', '/admin'];
+const HIDDEN_ON = ['/ken'];
 
 /**
  * Floating WhatsApp button (bottom-right, every page).

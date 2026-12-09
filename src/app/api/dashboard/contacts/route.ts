@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { dashboardPasswordOk } from '@/lib/dashboard-auth';
 import { z } from 'zod';
 import { listContacts, importContacts, summarize, getCampaignState, setCampaignState, setContactStatus, findContactByEmail } from '@/lib/contacts/store';
 import { contactImportRow } from '@/lib/contacts/types';
@@ -11,8 +12,6 @@ import { mailProvider } from '@/lib/mail';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
-
-const DASHBOARD_PASSWORD = process.env.DASHBOARD_PASSWORD || 'kenfinch2026';
 
 /**
  * Database + campaign controls for /ken and the import script.
@@ -34,7 +33,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Bad request' }, { status: 400 });
   }
-  if (body.password !== DASHBOARD_PASSWORD) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!dashboardPasswordOk(body.password)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
     switch (body.op) {

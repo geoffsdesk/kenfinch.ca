@@ -1,0 +1,9 @@
+{
+  "name": "kenfinch-migrate-from-firestore",
+  "private": true,
+  "type": "module",
+  "description": "One-off tools to copy KenFinch.ca data out of Firestore and into Postgres. Kept apart from the site so the site itself carries no Google SDK.",
+  "dependencies": {
+    "firebase-admin": "^13.7.0"
+  }
+}

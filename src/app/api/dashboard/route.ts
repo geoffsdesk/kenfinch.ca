@@ -1,20 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { google } from 'googleapis';
-import admin from 'firebase-admin';
+import { dashboardPasswordOk } from '@/lib/dashboard-auth';
 import { listLeads } from '@/lib/leads/store';
 import { attributionLabel } from '@/lib/attribution';
-
-// Simple password check
-const DASHBOARD_PASSWORD = process.env.DASHBOARD_PASSWORD || 'kenfinch2026';
-
-// Initialize Firebase Admin SDK (server-side)
-if (!admin.apps.length) {
-  admin.initializeApp({
-    projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  });
-}
-
-const adminDb = admin.firestore();
 
 // ─── GA4 Data API ────────────────────────────────────────────────────────────
 
@@ -23,14 +11,33 @@ interface GA4Row {
   metricValues?: { value?: string }[];
 }
 
+/**
+ * Optional traffic panel. It needs a Google service account that has been
+ * given Viewer access to the GA4 property; paste its JSON key into
+ * GA4_SERVICE_ACCOUNT_JSON. Without it the dashboard shows leads only.
+ */
+function ga4Credentials(): Record<string, unknown> | null {
+  const raw = process.env.GA4_SERVICE_ACCOUNT_JSON;
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    console.error('GA4_SERVICE_ACCOUNT_JSON is not valid JSON; traffic panel disabled.');
+    return null;
+  }
+}
+
 async function getGA4Data() {
+  const credentials = ga4Credentials();
+  if (!credentials) return null;
   try {
     const auth = new google.auth.GoogleAuth({
+      credentials,
       scopes: ['https://www.googleapis.com/auth/analytics.readonly'],
     });
 
     const analyticsData = google.analyticsdata({ version: 'v1beta', auth });
-    const property = 'properties/502989110';
+    const property = `properties/${process.env.GA4_PROPERTY_ID || '502989110'}`;
 
     const [realtime, last30, last7, topPagesReport] = await Promise.all([
       analyticsData.properties.runRealtimeReport({
@@ -124,9 +131,9 @@ async function getGA4Data() {
   }
 }
 
-// ─── Firestore Data ──────────────────────────────────────────────────────────
+// ─── Lead data ───────────────────────────────────────────────────────────────
 
-async function getFirestoreData() {
+async function getLeadData() {
   try {
     const now = Date.now();
     const thirtyDaysAgo = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -186,7 +193,7 @@ async function getFirestoreData() {
       recentLeads,
     };
   } catch (error) {
-    console.error('Firestore error:', error);
+    console.error('Lead stats error:', error);
     return null;
   }
 }
@@ -197,18 +204,18 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
 
-    if (body.password !== DASHBOARD_PASSWORD) {
+    if (!dashboardPasswordOk(body.password)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const [ga4, firestore] = await Promise.all([
+    const [ga4, stats] = await Promise.all([
       getGA4Data(),
-      getFirestoreData(),
+      getLeadData(),
     ]);
 
     return NextResponse.json({
       ga4,
-      firestore,
+      stats,
       updatedAt: new Date().toISOString(),
     });
   } catch (error) {

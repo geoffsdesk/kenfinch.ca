@@ -40,4 +40,4 @@ Ken Finch has priced hundreds of Oakville homes over two decades. His approach c
 
 ### Ready to Price Your Home?
 
-Start with a free AI-powered estimate using our valuation tool, then book a confidential consultation with Ken for a full market analysis tailored to your property and neighbourhood.
+Start with a free home valuation request, then book a confidential consultation with Ken for a full market analysis tailored to your property and neighbourhood.

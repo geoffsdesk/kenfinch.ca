@@ -25,7 +25,7 @@ interface GA4Data {
   topPages: { page: string; views: number; users: number }[];
 }
 
-interface FirestoreData {
+interface LeadStats {
   totalContacts: number;
   contacts30: number;
   contacts7: number;
@@ -41,7 +41,7 @@ interface FirestoreData {
 
 interface DashboardData {
   ga4: GA4Data | null;
-  firestore: FirestoreData | null;
+  stats: LeadStats | null;
   updatedAt: string;
 }
 
@@ -222,7 +222,7 @@ export default function KenDashboard() {
   }
 
   const ga4 = data?.ga4;
-  const fs = data?.firestore;
+  const fs = data?.stats;
 
   // Build spark data from daily chart
   const userSpark = ga4?.dailyData?.map(d => d.users) || [];
@@ -350,7 +350,7 @@ export default function KenDashboard() {
                   accent
                 />
                 <StatCard
-                  title="AI Valuations (30d)"
+                  title="Valuation requests (30d)"
                   value={fs?.valuations30 ?? '—'}
                   subtitle={`${fs?.totalValuations ?? 0} all time`}
                   icon={Home}
@@ -469,7 +469,7 @@ export default function KenDashboard() {
             {/* ─── Footer ─────────────────────────────────────────── */}
             <div className="text-center text-xs text-muted-foreground pt-4 pb-8">
               <p>KenFinch.ca Performance Dashboard</p>
-              <p className="mt-1">Data sources: Google Analytics 4, Firebase Firestore</p>
+              <p className="mt-1">Data sources: Google Analytics 4 (when connected), the site's lead database</p>
               <p className="mt-1">Ad platform integrations (Meta Ads, Google Ads, TikTok Ads) coming soon</p>
             </div>
           </>

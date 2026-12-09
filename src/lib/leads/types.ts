@@ -1,7 +1,7 @@
 /**
  * Unified lead model. Every form on the site (buyer pre-approval, contact,
  * valuation expert-opinion, exit popup) becomes one document in the `leads`
- * Firestore collection with the same shape, so the dashboard, notifications,
+ * table with the same shape, so the dashboard, notifications,
  * check-ins and digest all work off a single pipeline.
  */
 
@@ -170,10 +170,11 @@ export interface SpamAssessment {
 
 export interface LeadRequestMeta {
   ip: string | null; // chosen per pickClientIp
-  ipSource: 'x-fah-client-ip' | 'xff-client-hop' | 'xff-first' | null;
+  /** 'vercel' = vouched for by the Vercel edge. The x-fah / xff-client-hop values are on leads captured on Firebase App Hosting. */
+  ipSource: 'vercel' | 'x-fah-client-ip' | 'xff-client-hop' | 'xff-first' | null;
   ipHash: string | null; // sha256(`${salt}:${ip}`).slice(0,32)
   xff: string | null; // raw x-forwarded-for
-  fahIp: string | null; // raw x-fah-client-ip
+  fahIp: string | null; // raw x-fah-client-ip (Firebase App Hosting era; null on newer leads)
   ua: string | null;
   lang: string | null; // accept-language
   referer: string | null;

@@ -1,14 +1,15 @@
 /**
- * Firestore access for the unified `leads` collection (Admin SDK, server only).
+ * Postgres access for the unified `leads` table (server only). Each lead is one
+ * JSONB document; see db/schema.sql and src/lib/docstore.ts.
  */
 
 import { randomBytes } from 'crypto';
-import { getAdminDb } from '@/lib/firebase-admin';
+import { getDb } from '../db';
+import { getDoc, getState, mergeState, newId, patchDoc, type Doc } from '../docstore';
 import { normalizeEmail } from './spam';
 import type { LeadDoc, LeadRecord, LeadStatus, LeadNote } from './types';
 
-export const LEADS_COLLECTION = 'leads';
-const SYSTEM_DOC = 'system/lead_automation';
+const SYSTEM_KEY = 'lead_automation';
 
 export function nowIso() {
   return new Date().toISOString();
@@ -18,12 +19,20 @@ export function newToken() {
   return randomBytes(16).toString('hex');
 }
 
+/** ISO string from the shapes a timestamp can arrive in (ISO text, or a Firestore export's `{_seconds}`). */
+function toIso(v: unknown): string | null {
+  if (typeof v === 'string' && v) return v;
+  if (v && typeof v === 'object') {
+    const s = (v as { _seconds?: unknown; seconds?: unknown })._seconds ?? (v as { seconds?: unknown }).seconds;
+    if (typeof s === 'number') return new Date(s * 1000).toISOString();
+  }
+  return null;
+}
+
 /** Legacy popup docs (pre-pipeline) lack most fields; normalise on read. */
-export function toRecord(id: string, raw: FirebaseFirestore.DocumentData): LeadRecord {
-  const created =
-    typeof raw.createdAt === 'string'
-      ? raw.createdAt
-      : raw.createdAt?.toDate?.()?.toISOString?.() ?? raw.submittedAt?.toDate?.()?.toISOString?.() ?? nowIso();
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function toRecord(id: string, raw: Record<string, any>): LeadRecord {
+  const created = toIso(raw.createdAt) ?? toIso(raw.submittedAt) ?? nowIso();
   return {
     id,
     type: raw.type ?? 'popup',
@@ -59,61 +68,47 @@ export function toRecord(id: string, raw: FirebaseFirestore.DocumentData): LeadR
 }
 
 export async function insertLead(doc: LeadDoc): Promise<string> {
-  const db = getAdminDb();
-  const ref = await db.collection(LEADS_COLLECTION).add(doc);
-  return ref.id;
+  const id = newId();
+  await getDb().query('insert into leads (id, data, created_at) values ($1, $2::text::jsonb, $3::text::timestamptz)', [id, JSON.stringify(doc), doc.createdAt]);
+  return id;
 }
 
 /**
- * Partial update. Uses `update()` (not merge-set) so dotted keys such as
- * "followUp.checkinSentAt" are treated as field paths rather than literal
- * field names.
+ * Partial update. Dotted keys such as "followUp.checkinSentAt" are field paths,
+ * not literal field names. Throws when the lead does not exist.
  */
 export async function patchLead(id: string, patch: Record<string, unknown>) {
-  const db = getAdminDb();
-  await db.collection(LEADS_COLLECTION).doc(id).update({ ...patch, updatedAt: nowIso() });
+  await patchDoc('leads', id, { ...patch, updatedAt: nowIso() });
 }
 
 export async function getLead(id: string): Promise<LeadRecord | null> {
-  const db = getAdminDb();
-  const snap = await db.collection(LEADS_COLLECTION).doc(id).get();
-  if (!snap.exists) return null;
-  return toRecord(snap.id, snap.data()!);
+  const data = await getDoc('leads', id);
+  return data ? toRecord(id, data) : null;
 }
 
+/** Newest first. */
 export async function listLeads(limit = 300): Promise<LeadRecord[]> {
-  const db = getAdminDb();
-  // createdAt is an ISO string on new docs; legacy popup docs only have a
-  // Timestamp `submittedAt`. Fetch both and merge in memory (volumes are small).
-  const [modern, legacy] = await Promise.all([
-    db.collection(LEADS_COLLECTION).orderBy('createdAt', 'desc').limit(limit).get(),
-    db.collection(LEADS_COLLECTION).orderBy('submittedAt', 'desc').limit(limit).get().catch(() => null),
-  ]);
-  const seen = new Map<string, LeadRecord>();
-  modern.docs.forEach((d) => seen.set(d.id, toRecord(d.id, d.data())));
-  legacy?.docs.forEach((d) => {
-    if (!seen.has(d.id)) seen.set(d.id, toRecord(d.id, d.data()));
-  });
-  return [...seen.values()].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, limit);
+  const r = await getDb().query<{ id: string; data: Doc }>('select id, data from leads order by created_at desc, id limit $1', [limit]);
+  return r.rows.map((row) => toRecord(row.id, row.data));
 }
 
-/** Leads from the same mailbox (equality-only query, no composite index). */
+/** Leads from the same mailbox. */
 export async function findLeadsByEmailKey(emailKey: string, limit = 10): Promise<LeadRecord[]> {
   if (!emailKey) return [];
-  const snap = await getAdminDb().collection(LEADS_COLLECTION).where('emailKey', '==', emailKey).limit(limit).get();
-  return snap.docs.map((d) => toRecord(d.id, d.data()));
+  const r = await getDb().query<{ id: string; data: Doc }>(
+    `select id, data from leads where data->>'emailKey' = $1 order by created_at desc limit $2`,
+    [emailKey, limit],
+  );
+  return r.rows.map((row) => toRecord(row.id, row.data));
 }
 
-/**
- * Legacy docs with no `emailKey` field (Firestore cannot query for a missing
- * field, so scan the most recent 500 raw snapshots). Used by the cron backfill.
- */
+/** Legacy docs with no `emailKey` field. Used by the cron backfill. */
 export async function listLeadsMissingEmailKey(limit = 50): Promise<{ id: string; email: string }[]> {
-  const snap = await getAdminDb().collection(LEADS_COLLECTION).orderBy('createdAt', 'desc').limit(500).get();
-  return snap.docs
-    .filter((d) => !('emailKey' in d.data()))
-    .slice(0, limit)
-    .map((d) => ({ id: d.id, email: String(d.data().email ?? '') }));
+  const r = await getDb().query<{ id: string; email: string | null }>(
+    `select id, data->>'email' as email from leads where data->>'emailKey' is null order by created_at desc limit $1`,
+    [limit],
+  );
+  return r.rows.map((row) => ({ id: row.id, email: row.email ?? '' }));
 }
 
 export async function findLeadByPhone(digits: string): Promise<LeadRecord | null> {
@@ -160,14 +155,13 @@ export async function recordCheckinReply(id: string, reply: 'yes' | 'no', via: '
     patch.status = 'contacted';
     patch.statusUpdatedAt = at;
   }
-  await getAdminDb().collection(LEADS_COLLECTION).doc(id).update({ ...patch, updatedAt: at });
+  await patchDoc('leads', id, { ...patch, updatedAt: at });
 }
 
 export async function getSystemState(): Promise<Record<string, unknown>> {
-  const snap = await getAdminDb().doc(SYSTEM_DOC).get();
-  return snap.exists ? (snap.data() as Record<string, unknown>) : {};
+  return getState(SYSTEM_KEY);
 }
 
 export async function setSystemState(patch: Record<string, unknown>) {
-  await getAdminDb().doc(SYSTEM_DOC).set(patch, { merge: true });
+  await mergeState(SYSTEM_KEY, patch);
 }

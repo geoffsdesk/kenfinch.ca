@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { dashboardPasswordOk } from '@/lib/dashboard-auth';
 import { listLeads, getLead, setStatus, addNote, patchLead, getSystemState } from '@/lib/leads/store';
 import { LEAD_STATUSES, type LeadStatus } from '@/lib/leads/types';
 import { smsConfigured, kenMobile } from '@/lib/leads/notify';
 import { releaseLead } from '@/lib/leads/release';
 
 export const dynamic = 'force-dynamic';
-
-const DASHBOARD_PASSWORD = process.env.DASHBOARD_PASSWORD || 'kenfinch2026';
 
 /**
  * Lead inbox API for /ken. Same password gate as /api/dashboard.
@@ -24,7 +23,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Bad request' }, { status: 400 });
   }
-  if (body.password !== DASHBOARD_PASSWORD) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!dashboardPasswordOk(body.password)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const release = async (id: string) => {
     try {

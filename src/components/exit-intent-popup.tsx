@@ -58,7 +58,7 @@ export function ExitIntentPopup() {
 
   useEffect(() => {
     if (window.innerWidth < 768) return;
-    if (pathname?.startsWith('/ken') || pathname?.startsWith('/admin')) return;
+    if (pathname?.startsWith('/ken')) return;
     const timer = setTimeout(() => document.addEventListener('mouseleave', handleMouseLeave), 8000);
     return () => {
       clearTimeout(timer);
@@ -188,7 +188,7 @@ export function ExitIntentPopup() {
                 </svg>
               </div>
               <h2 className="font-headline text-2xl font-bold">Your Guide Is Ready!</h2>
-              <p className="text-muted-foreground mt-2">Download your Oakville Seller&apos;s Guide, then try the free AI home valuation.</p>
+              <p className="text-muted-foreground mt-2">Download your Oakville Seller&apos;s Guide, then request a free home valuation.</p>
               <div className="flex flex-col gap-3 mt-6">
                 <a href="/oakville-sellers-guide.pdf" download target="_blank" rel="noopener noreferrer">
                   <Button className="w-full" size="lg">

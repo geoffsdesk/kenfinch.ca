@@ -69,7 +69,7 @@ function sourceTag(l: LeadRecord): string | null {
     case 'valuation-gated':
       return 'gated estimate';
     case 'valuation-expert-opinion':
-      return 'expert opinion';
+      return 'valuation request';
     case 'affordability-form':
       return 'affordability';
     case 'renewal-form':
@@ -407,9 +407,10 @@ function LeadDetail({
       : lead.type === 'valuation'
         ? [
             ['Address', String(d.address ?? '')],
-            ['AI estimate', typeof d.estimate === 'number' ? `$${d.estimate.toLocaleString()}` : 'n/a'],
-            ['Confidence', typeof d.confidence === 'number' ? `${Math.round(d.confidence * 100)}%` : 'n/a'],
+            ...(typeof d.estimate === 'number' ? [['Automated estimate', `$${d.estimate.toLocaleString()}`] as [string, string]] : []),
+            ...(typeof d.confidence === 'number' ? [['Confidence', `${Math.round(d.confidence * 100)}%`] as [string, string]] : []),
             ...Object.entries((d.property as Record<string, unknown>) || {}).map(([k, v]) => [k, String(v)] as [string, string]),
+            ['Message', (d.message as string) || ''],
           ]
         : lead.type === 'contact'
           ? [

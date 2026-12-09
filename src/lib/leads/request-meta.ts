@@ -16,17 +16,17 @@ export async function readRequestMeta(): Promise<LeadRequestMeta | null> {
   } catch {
     return null;
   }
-  const onFirebase = !!(process.env.FIREBASE_CONFIG || process.env.K_SERVICE);
-  const fah = h.get('x-fah-client-ip');
+  // VERCEL=1 is set by the platform on every deployment (and never locally unless you set it).
+  const onVercel = process.env.VERCEL === '1';
   const xff = h.get('x-forwarded-for');
-  const { ip, source } = pickClientIp(fah, xff, onFirebase);
+  const { ip, source } = pickClientIp({ realIp: h.get('x-real-ip'), xff: h.get('x-vercel-forwarded-for') ?? xff }, onVercel);
   const salt = process.env.LEAD_FORM_SECRET || process.env.CRON_SECRET || 'kf';
   return {
     ip,
     ipSource: source,
     ipHash: ip ? createHash('sha256').update(`${salt}:${ip}`).digest('hex').slice(0, 32) : null,
     xff,
-    fahIp: fah,
+    fahIp: null,
     ua: h.get('user-agent'),
     lang: h.get('accept-language'),
     referer: h.get('referer'),

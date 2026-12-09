@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/admin/', '/api/', '/ken'],
+        disallow: ['/api/', '/ken'],
       },
     ],
     sitemap: 'https://www.kenfinch.ca/sitemap.xml',

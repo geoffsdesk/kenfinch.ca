@@ -10,13 +10,13 @@
  * Each platform gracefully no-ops if its pixel isn't loaded.
  *
  * Conversion model (docs: kenfinch-marketing/CLAUDE.md "Conversion labels"):
- *   - Every real lead (contact, expert opinion, gated valuation reveal, mortgage,
- *     renewal, affordability report, lead magnet) fires ONE Google Ads conversion
- *     to the "Lead form submitted" action (NEXT_PUBLIC_GOOGLE_ADS_LEAD_LABEL) with
- *     a per-type value and `transaction_id` = the Firestore lead id, so Ads
- *     de-duplicates on its side and /ken can be reconciled against it.
- *   - Using the valuation tool is NOT a lead. It fires GA4 `valuation_tool_used`
- *     and the Secondary "Valuation tool used" Ads action.
+ *   - Every real lead (contact, valuation request, mortgage, renewal,
+ *     affordability report, lead magnet) fires ONE Google Ads conversion to the
+ *     "Lead form submitted" action (NEXT_PUBLIC_GOOGLE_ADS_LEAD_LABEL) with a
+ *     per-type value and `transaction_id` = the lead id, so Ads de-duplicates
+ *     on its side and /ken can be reconciled against it.
+ *   - The automated estimate tool was retired, so GA4 `valuation_tool_used`
+ *     and the Secondary "Valuation tool used" Ads action no longer fire.
  *   - The Finmo hand-off click fires the Secondary "Finmo application click"
  *     action when NEXT_PUBLIC_GOOGLE_ADS_FINMO_LABEL is set.
  *   - Callers only fire these when createLead returned `track: true` (held and
@@ -47,10 +47,6 @@ const LEAD_LABEL = process.env.NEXT_PUBLIC_GOOGLE_ADS_LEAD_LABEL;
 const CONTACT_LABEL = process.env.NEXT_PUBLIC_GOOGLE_ADS_CONTACT_LABEL;
 const EXPERT_LABEL = process.env.NEXT_PUBLIC_GOOGLE_ADS_EXPERT_LABEL;
 const MORTGAGE_LABEL = process.env.NEXT_PUBLIC_GOOGLE_ADS_MORTGAGE_LABEL;
-/** Secondary "Valuation tool used" action (repointed from the old shared label). */
-const VALUATION_LABEL = process.env.NEXT_PUBLIC_GOOGLE_ADS_VALUATION_LABEL;
-/** Optional dedicated label for the tool; when present it wins over VALUATION_LABEL. */
-const VALUATION_TOOL_LABEL = process.env.NEXT_PUBLIC_GOOGLE_ADS_VALUATION_TOOL_LABEL;
 /** Secondary "Finmo application click" action. */
 const FINMO_LABEL = process.env.NEXT_PUBLIC_GOOGLE_ADS_FINMO_LABEL;
 
@@ -59,7 +55,6 @@ export const CONVERSION_VALUES = {
   contact: 1,
   leadMagnet: 1,
   valuationGated: 5,
-  valuationTool: 5,
   expert: 10,
   affordability: 10,
   mortgage: 15,
@@ -133,32 +128,12 @@ export function trackContactFormSubmission(data: { name: string; email: string; 
   ttq('SubmitForm', { content_name: 'Contact Form' });
 }
 
-/**
- * Track a run of the AI valuation tool. Not a lead: GA4 `valuation_tool_used`
- * and the Secondary Ads action only, so Search campaigns stop optimising
- * toward tool runs.
- */
-export function trackValuationSubmission(data: { address: string; homeType: string }) {
-  const value = CONVERSION_VALUES.valuationTool;
-  gtag('event', 'valuation_tool_used', {
-    event_category: 'Valuation',
-    event_label: 'AI Home Valuation',
-    value,
-    currency: 'CAD',
-    home_type: data.homeType,
-    page: currentPage(),
-  });
-  adsConversion(VALUATION_TOOL_LABEL ?? VALUATION_LABEL, value);
-  fbq('track', 'ViewContent', { content_name: 'AI Home Valuation', content_category: 'Valuation' });
-  ttq('ViewContent', { content_name: 'Home Valuation' });
-}
-
 export type ExpertOpinionSource = 'valuation-gated' | 'valuation-expert-opinion';
 
 /**
- * Track a valuation lead: the contact gate before the exact figure
- * (`valuation-gated`, value 5) or the full expert-opinion request
- * (`valuation-expert-opinion`, value 10).
+ * Track a valuation lead. The /sell form sends `valuation-expert-opinion`
+ * (value 10). `valuation-gated` (value 5) was the contact gate of the retired
+ * estimate tool; it is kept so the type still describes stored leads.
  */
 export function trackExpertOpinionRequest(data: { name: string; email: string; source: ExpertOpinionSource; leadId: string }) {
   const gated = data.source === 'valuation-gated';

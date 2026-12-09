@@ -7,6 +7,8 @@ This document provides a comprehensive guide for monitoring the health, function
 
 Run these manual checks weekly, and always after making significant changes to the website.
 
+> **Note (December 2026):** the checklists below that mention the AI valuator, seller accounts or the Admin Dashboard describe features that have since been removed. The Playwright suite in `e2e/` is the current check; `/sell` now takes a valuation request that goes to Ken, and `/ken` is the only dashboard.
+
 ---
 
 ### ✅ Checklist 1: AI Home Valuation (Anonymous User)

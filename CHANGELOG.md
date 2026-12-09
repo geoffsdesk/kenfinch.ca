@@ -3,6 +3,19 @@
 
 This document tracks the recent changes and architectural decisions made for the Oakville Home Seller Success platform.
 
+## December 2026: off Google Cloud
+
+The site no longer depends on Firebase or any Google Cloud service. Runbook: `docs/MIGRATION.md`.
+
+*   **Hosting:** Firebase App Hosting → Vercel. `apphosting.yaml`, `firebase.json`, `.firebaserc`, `firestore.rules`, `.idx/` and the Firebase deploy workflow are gone; a CI workflow (typecheck, unit tests, build) replaces it.
+*   **Database:** Firestore → PostgreSQL. `leads`, `crm_contacts`, the campaign and automation state, rate counters and form nonces live in the tables of `db/schema.sql`. The store modules kept their function signatures, so the lead pipeline, cron, dashboard and campaign code are unchanged. One-off export and import tools are in `scripts/migrate-from-firestore/`.
+*   **`/admin` removed:** the Firebase Auth login, the old contacts/sellers/chatbot-log views and the unused chatbot, confidence-score and send-email flows. `/ken` is the only dashboard. Old Firestore collections are archived by the import, not dropped.
+*   **Valuation:** the Gemini estimate on `/sell` and `/sell-condo-oakville` is replaced by a request form that goes to Ken. Site copy no longer promises an instant or AI estimate. The GA4 `valuation_tool_used` event and its secondary Ads conversion no longer fire.
+*   **Address autocomplete:** Google Places → Geoapify, called through `/api/address` so the key stays on the server. The nearby-schools lookup is dropped.
+*   **Dashboard password:** the hard-coded fallback is removed. With `DASHBOARD_PASSWORD` unset, `/ken` refuses every login.
+*   **Client IP:** taken from Vercel's `x-real-ip` (see `docs/spam-defense.md`).
+*   **Still Google:** the GA4, Google Ads, Meta and TikTok tags (marketing accounts, unaffected by Cloud billing); the optional GA4 traffic panel on `/ken`; the Gmail check in the E2E suite.
+
 ## Recent Updates (July 2024)
 
 This series of updates focused on refining the user experience, enhancing AI capabilities, adding core features, and setting up production infrastructure.

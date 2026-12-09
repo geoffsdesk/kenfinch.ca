@@ -38,7 +38,6 @@ test.describe('Mobile fold (390x844)', () => {
 
       const wrapper = page.locator(p.wrapper);
       await expect(wrapper).toBeVisible();
-      // /sell waits for Google Maps before the valuation form mounts.
       const control = wrapper.locator(CONTROL).first();
       await expect(control).toBeVisible({ timeout: 30_000 });
 

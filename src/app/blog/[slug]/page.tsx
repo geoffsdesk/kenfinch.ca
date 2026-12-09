@@ -137,7 +137,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                   Ken handles the sale, the purchase, and the financing as one plan. Start the conversation.
                 </p>
                 <Link href="/sell#valuation-tool" className="inline-flex items-center gap-2 text-primary font-semibold mt-4 hover:underline">
-                  Or get a free AI home valuation first <ArrowRight className="h-4 w-4" />
+                  Or request a free home valuation first <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
               <div className="max-w-xl mx-auto">

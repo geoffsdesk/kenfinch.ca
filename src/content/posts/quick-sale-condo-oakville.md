@@ -47,4 +47,4 @@ Ken Finch has been helping Oakville sellers for over twenty years, including con
 
 ## Get Started Today
 
-Ready to find out what your Oakville condo is worth? Try the free AI-powered home valuation tool on KenFinch.ca for an instant estimate, or contact Ken directly for a personalized condo market analysis. Whether you are downsizing, relocating, or upgrading, the right strategy will help you sell quickly and at the best possible price.
+Ready to find out what your Oakville condo is worth? Request a free home valuation on KenFinch.ca, or contact Ken directly for a personalized condo market analysis. Whether you are downsizing, relocating, or upgrading, the right strategy will help you sell quickly and at the best possible price.

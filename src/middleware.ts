@@ -8,14 +8,14 @@ import type { NextRequest } from 'next/server';
  * www and non-www resolve to the same page.
  */
 export function middleware(request: NextRequest) {
-  // On Firebase App Hosting the visitor's hostname arrives in x-forwarded-host;
-  // the `host` header is the internal backend name, which is why the plain
-  // host check never matched and the apex kept serving a duplicate site.
+  // Prefer x-forwarded-host: behind some hosts the `host` header is an internal
+  // backend name, so a plain host check would never match and the apex would
+  // keep serving a duplicate site. On Vercel both carry the visitor's hostname.
   const host = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '').split(':')[0].toLowerCase();
 
   // Redirect non-www -> www (production only)
   if (host === 'kenfinch.ca') {
-    // Build the target from scratch: nextUrl carries the internal port (8080) on App Hosting.
+    // Build the target from scratch so no internal host or port can leak into the redirect.
     const target = new URL(request.nextUrl.pathname + request.nextUrl.search, 'https://www.kenfinch.ca');
     return NextResponse.redirect(target, 301);
   }

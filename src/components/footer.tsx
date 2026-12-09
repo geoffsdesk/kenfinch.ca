@@ -41,7 +41,7 @@ export function Footer() {
           <div className="space-y-4">
             <h3 className="font-semibold text-sm uppercase tracking-widest text-primary">Sellers &amp; Resources</h3>
             <nav className="flex flex-col gap-2">
-              <Link href="/sell" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Free AI home valuation</Link>
+              <Link href="/sell" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Free home valuation</Link>
               <Link href="/sell-condo-oakville" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Selling a condo in Oakville</Link>
               <Link href="/blog" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Guides &amp; market insights</Link>
               <Link href="/about" className="text-sm text-muted-foreground hover:text-foreground transition-colors">About Ken</Link>

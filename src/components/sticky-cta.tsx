@@ -8,12 +8,12 @@ import Link from 'next/link';
 import { CONTACT } from '@/lib/site';
 
 /** Paths where the sticky bar would compete with an on-page form or is irrelevant. */
-const HIDDEN_ON = ['/ken', '/admin'];
+const HIDDEN_ON = ['/ken'];
 
 /** Route-aware copy: each landing page points the bar at its own form. */
 function ctaFor(pathname: string | null): { headline: string; href: string; label: string } {
   if (pathname?.startsWith('/sell')) {
-    return { headline: 'Ready to find out what your home is worth?', href: '/sell#valuation-tool', label: 'Free AI valuation' };
+    return { headline: 'Ready to find out what your home is worth?', href: '/sell#valuation-tool', label: 'Free home valuation' };
   }
   if (pathname?.startsWith('/renewal')) {
     return { headline: 'Renewal coming up? Do not sign the bank letter yet.', href: '/renewal#renewal-form', label: 'Tell Ken your renewal month' };

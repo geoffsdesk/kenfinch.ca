@@ -46,12 +46,15 @@ test.describe('Spam defence', () => {
     });
   }
 
-  test('/sell renders exactly one honeypot (the Never List capture) until the valuation gate mounts', async ({ page }) => {
+  test('/sell renders two off-screen honeypots: the valuation request form and the Never List capture', async ({ page }) => {
     await page.goto('/sell');
-    await expect(page.getByText(/home details|ai home valuat/i).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/home details/i).first()).toBeVisible({ timeout: 15_000 });
     const hp = page.locator('input[name="referral_code"]');
-    await expect(hp).toHaveCount(1);
-    await expect(hp).toHaveAttribute('id', 'nl-referral');
-    await expect(hp).not.toBeInViewport();
+    await expect(hp).toHaveCount(2);
+    for (const id of ['hv-referral', 'nl-referral']) {
+      const field = page.locator(`input[name="referral_code"]#${id}`);
+      await expect(field).toHaveCount(1);
+      await expect(field).not.toBeInViewport();
+    }
   });
 });

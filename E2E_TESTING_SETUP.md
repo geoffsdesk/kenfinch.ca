@@ -8,7 +8,7 @@ Automated Playwright tests run **Mon / Wed / Fri at 9:00 AM ET** via GitHub Acti
 |---|---|
 | **Site Health** | Homepage, contact page, blog, seller login all load; SSL valid; SEO meta tags present; no critical console errors |
 | **Contact Form** | Form renders, validates required fields, submits successfully, and the email arrives in Ken's inbox |
-| **Home Valuation** | Full multi-step flow: property details → AI valuation results (dollar value, confidence, reasoning) → expert opinion contact form → email delivery to Ken |
+| **Home Valuation** | Valuation request: property details + contact details → "Ken has your request" confirmation → email delivery to Ken (no automated estimate) |
 
 ## Quick Start (Local)
 
@@ -88,7 +88,7 @@ You can run the tests anytime from the GitHub Actions tab → "E2E Tests — Ken
 e2e/
 ├── site-health.spec.ts        # Basic site availability + SEO checks
 ├── contact-form.spec.ts       # Contact form validation + submission + email verify
-├── home-valuation.spec.ts     # Full multi-step valuation flow + email verify
+├── home-valuation.spec.ts     # Valuation request form + email verify
 ├── send-alerts.ts             # Post-test failure notification script
 └── utils/
     ├── gmail-checker.ts       # Gmail API polling for email delivery verification

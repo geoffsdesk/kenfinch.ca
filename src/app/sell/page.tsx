@@ -11,12 +11,12 @@ import { SELLER_NEVER_LIST } from '@/lib/never-lists';
 
 export const metadata: Metadata = {
   title: 'Free Oakville Home Valuation',
-  description: 'Get a free, instant AI-powered home valuation for your Oakville property. See what your home is worth in today\'s market. No obligation.',
+  description: 'Get a free home valuation for your Oakville property, prepared personally by Ken Finch from recent local sales. See what your home is worth in today\'s market. No obligation.',
   keywords: ['home valuation Oakville', 'what is my home worth', 'sell home Oakville', 'Oakville house value', 'free home appraisal Oakville'],
   alternates: { canonical: '/sell' },
   openGraph: {
     title: 'Free Oakville Home Valuation | Ken Finch',
-    description: 'Get a free, instant AI-powered home valuation for your Oakville property.',
+    description: 'Get a free home valuation for your Oakville property, prepared personally by Ken Finch.',
     url: 'https://www.kenfinch.ca/sell',
   },
 };
@@ -46,7 +46,7 @@ export default function SellLandingPage() {
                     Find Out What Your Home Is <span className="text-gradient">Really Worth</span>
                   </h1>
                   <p className="text-lg text-muted-foreground max-w-[520px]">
-                    Get a free, instant AI-powered valuation for your Oakville home. No obligation, no pressure — just the data you need to make smart decisions.
+                    Get a free valuation of your Oakville home, prepared personally by Ken from recent sales near you. No obligation, no pressure — just the data you need to make smart decisions.
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {CONTACT.name}, {REAL_ESTATE.title}, {REAL_ESTATE.brokerage}
@@ -56,7 +56,7 @@ export default function SellLandingPage() {
                 {/* Trust signals (desktop only: on phones the form takes the first screen) */}
                 <div className="hidden lg:grid grid-cols-2 gap-4 pt-4">
                   {[
-                    { icon: Clock, label: "Instant Results", desc: "AI-powered in seconds" },
+                    { icon: Clock, label: "Personal Review", desc: "Ken replies within one business day" },
                     { icon: Shield, label: "100% Free", desc: "No obligation ever" },
                     { icon: Star, label: "5-Star Service", desc: "20+ years experience" },
                     { icon: CheckCircle, label: "Local Expert", desc: "Oakville specialist" },
@@ -232,7 +232,7 @@ export default function SellLandingPage() {
               Ready to See What Your Home Is Worth?
             </h2>
             <p className="text-primary-foreground/80 text-lg">
-              Join hundreds of Oakville homeowners who have used our free AI valuation tool. Get your results in under 60 seconds.
+              Tell Ken about your home and he will prepare a comparative market analysis from recent sales near you.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <a href="#valuation-tool">

@@ -108,20 +108,18 @@ test('gmailDotCount counts dots only for Gmail', () => {
 
 // ─── pickClientIp / registrable / urlHosts ──────────────────────────────────
 
-test('pickClientIp: x-fah-client-ip only when XFF corroborates it, then the third-last XFF hop (client, google, google), on Firebase', () => {
-  assert.deepEqual(pickClientIp('203.0.113.9', 'spoofed, 203.0.113.9, 35.1.1.1, 192.178.13.1', true), { ip: '203.0.113.9', source: 'x-fah-client-ip' });
-  assert.deepEqual(pickClientIp('203.0.113.9', '203.0.113.9, 35.1.1.1, 192.178.13.1', true), { ip: '203.0.113.9', source: 'x-fah-client-ip' });
-  // Probe layout of 2026-10-12: "<client>, <google>, <google>" and no usable x-fah-client-ip.
-  assert.deepEqual(pickClientIp('198.51.100.7', '203.0.113.9, 35.1.1.1, 192.178.13.1', true), { ip: '203.0.113.9', source: 'xff-client-hop' });
-  assert.deepEqual(pickClientIp(null, 'spoofed, 203.0.113.9, 35.1.1.1, 192.178.13.1', true), { ip: '203.0.113.9', source: 'xff-client-hop' });
-  assert.deepEqual(pickClientIp(null, '2001:db8::1, 35.1.1.1, 192.178.13.1', true), { ip: '2001:db8::1', source: 'xff-client-hop' });
-  // Too short to locate the client hop: no IP rather than a guess.
-  assert.deepEqual(pickClientIp('198.51.100.7', 'a, b', true), { ip: null, source: null });
-  assert.deepEqual(pickClientIp(null, '203.0.113.9, 35.1.1.1', true), { ip: null, source: null });
-  assert.deepEqual(pickClientIp(null, '203.0.113.9', true), { ip: null, source: null });
-  assert.deepEqual(pickClientIp(null, null, true), { ip: null, source: null });
-  // Off Firebase (local dev): first hop.
-  assert.deepEqual(pickClientIp(null, '203.0.113.9', false), { ip: '203.0.113.9', source: 'xff-first' });
+test('pickClientIp: on Vercel x-real-ip wins, then the first x-forwarded-for entry; elsewhere the first hop is recorded but untrusted', () => {
+  assert.deepEqual(pickClientIp({ realIp: '203.0.113.9', xff: '203.0.113.9' }, true), { ip: '203.0.113.9', source: 'vercel' });
+  assert.deepEqual(pickClientIp({ realIp: ' 2001:db8::1 ', xff: null }, true), { ip: '2001:db8::1', source: 'vercel' });
+  // x-real-ip missing or malformed: fall back to the edge-written x-forwarded-for.
+  assert.deepEqual(pickClientIp({ realIp: null, xff: '203.0.113.9, 76.76.21.21' }, true), { ip: '203.0.113.9', source: 'vercel' });
+  assert.deepEqual(pickClientIp({ realIp: 'not-an-ip', xff: 'junk, 198.51.100.7' }, true), { ip: '198.51.100.7', source: 'vercel' });
+  assert.deepEqual(pickClientIp({ realIp: null, xff: null }, true), { ip: null, source: null });
+  assert.deepEqual(pickClientIp({ realIp: '', xff: 'a, b' }, true), { ip: null, source: null });
+  // Off Vercel nothing vouches for the headers: x-real-ip is ignored and XFF is only a hint.
+  assert.deepEqual(pickClientIp({ realIp: '203.0.113.9', xff: null }, false), { ip: null, source: null });
+  assert.deepEqual(pickClientIp({ realIp: null, xff: '203.0.113.9, 10.0.0.1' }, false), { ip: '203.0.113.9', source: 'xff-first' });
+  assert.equal(ipTrustedForRate('vercel'), true);
   assert.equal(ipTrustedForRate('x-fah-client-ip'), true);
   assert.equal(ipTrustedForRate('xff-client-hop'), true);
   assert.equal(ipTrustedForRate('xff-first'), false);

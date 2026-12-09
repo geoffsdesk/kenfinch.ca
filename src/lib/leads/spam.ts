@@ -29,8 +29,8 @@ export const RULES: Record<SpamRule, number> = {
   // quarantine came from the same network (ipHash). An automatic verdict alone is worth 3: a bot
   // that posts junk under a real person's address must never be able to blackhole that person.
   'email:prior-spam': 6,
-  // Review, not spam, until the /api/health probe has shown which header carries the client IP
-  // and how many Google hops trail it (docs/spam-defense.md "After deploy"). Then restore 6.
+  // Review, not spam, until the /api/health probe on the current host has confirmed which header
+  // carries the client IP (docs/spam-defense.md "After deploy"). Then restore 6.
   'rate:ip': 3,
   // 3 for > 2 in 24h; 6 for > 4 only when another positive rule also fired (same blackhole concern:
   // the counter includes quarantined junk sent under the victim's address).
@@ -143,34 +143,40 @@ const isIp6 = (s: string) => {
 export const isIp = (s: string) => isIp4(s) || isIp6(s);
 
 /**
- * Pick the real client IP. On Firebase App Hosting the Google load balancer
- * sets x-fah-client-ip and appends `<client>, <lb>` to x-forwarded-for, so the
- * penultimate XFF entry is the client; anything before it is spoofable.
+ * Pick the real client IP.
  *
- * Trust rules: x-fah-client-ip is used only when the same address also appears
- * in x-forwarded-for (a client-supplied copy the LB failed to strip would not).
- * A lone XFF hop on Firebase is not trusted at all: until the /api/health probe
- * shows what the chain looks like it may be the CDN's own address, shared by
- * every visitor, and the rate rules key on this value.
+ * On Vercel the edge sets x-real-ip to the address that connected to it and
+ * overwrites x-forwarded-for; caller-supplied values are not forwarded
+ * (https://vercel.com/docs/headers/request-headers). x-real-ip is preferred and
+ * the first x-forwarded-for entry is the fallback. This holds only while
+ * nothing else proxies the site: with a CDN in front of Vercel both headers
+ * would carry the CDN's address, shared by every visitor.
+ *
+ * Anywhere else (local dev, an unknown host) the first x-forwarded-for entry
+ * is recorded but never trusted for rate limiting, because a caller can set it.
  */
-export function pickClientIp(fah: string | null, xff: string | null, onFirebase: boolean): { ip: string | null; source: LeadRequestMeta['ipSource'] } {
-  const parts = (xff ?? '')
+export function pickClientIp(h: { realIp: string | null; xff: string | null }, onVercel: boolean): { ip: string | null; source: LeadRequestMeta['ipSource'] } {
+  const parts = (h.xff ?? '')
     .split(',')
     .map((s) => s.trim())
     .filter(isIp);
-  const fahIp = fah?.trim() ?? '';
-  if (onFirebase && fahIp && isIp(fahIp) && parts.includes(fahIp)) return { ip: fahIp, source: 'x-fah-client-ip' };
-  // Probe of 2026-10-12 (docs/spam-defense.md): on App Hosting the chain is
-  // "<client>, <google hop>, <google hop>", so the client is the third-last entry.
-  if (onFirebase && parts.length >= 3) return { ip: parts[parts.length - 3], source: 'xff-client-hop' };
-  if (onFirebase) return { ip: null, source: null };
+  if (onVercel) {
+    const realIp = h.realIp?.trim() ?? '';
+    if (isIp(realIp)) return { ip: realIp, source: 'vercel' };
+    if (parts[0]) return { ip: parts[0], source: 'vercel' };
+    return { ip: null, source: null };
+  }
   if (parts[0]) return { ip: parts[0], source: 'xff-first' };
   return { ip: null, source: null };
 }
 
-/** Only these sources are good enough to key rate limits on; `xff-first` is the local-dev / unknown-proxy fallback. */
+/**
+ * Only platform-vouched sources are good enough to key rate limits on; `xff-first` is the
+ * local-dev / unknown-host fallback. The two x-fah / xff-client-hop values belong to leads
+ * captured while the site ran on Firebase App Hosting.
+ */
 export function ipTrustedForRate(source: LeadRequestMeta['ipSource']): boolean {
-  return source === 'x-fah-client-ip' || source === 'xff-client-hop';
+  return source === 'vercel' || source === 'x-fah-client-ip' || source === 'xff-client-hop';
 }
 
 // ─── Content helpers ─────────────────────────────────────────────────────────

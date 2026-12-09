@@ -53,10 +53,7 @@ test.describe('Site Health Checks', () => {
         if (
           !text.includes('favicon') &&
           !text.includes('fbevents') &&
-          !text.includes('third-party') &&
-          !text.includes('Google Maps') &&
-          !text.includes('maps.googleapis') &&
-          !text.includes('places')
+          !text.includes('third-party')
         ) {
           errors.push(text);
         }

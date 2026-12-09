@@ -1,43 +1,47 @@
 /**
- * Firestore access for `crm_contacts` (Admin SDK, server only).
+ * Postgres access for `crm_contacts` (server only). Each contact is one JSONB
+ * document; see db/schema.sql and src/lib/docstore.ts.
  */
 
-import { getAdminDb } from '@/lib/firebase-admin';
-import { newToken, nowIso } from '@/lib/leads/store';
+import { getDb } from '../db';
+import { applyPatch, getDoc, getState, mergeState, newId, patchDoc, type Doc } from '../docstore';
+import { newToken, nowIso } from '../leads/store';
 import type { ContactDoc, ContactImportRow, ContactRecord, ContactStatus, DatabaseStats } from './types';
 
-export const CONTACTS_COLLECTION = 'crm_contacts';
-const SYSTEM_DOC = 'system/database_campaign';
+const SYSTEM_KEY = 'database_campaign';
 
-export function toContact(id: string, raw: FirebaseFirestore.DocumentData): ContactRecord {
-  return { id, ...(raw as ContactDoc) };
+export function toContact(id: string, raw: Doc): ContactRecord {
+  return { id, ...(raw as unknown as ContactDoc) };
 }
 
 export async function listContacts(limit = 5000): Promise<ContactRecord[]> {
-  const snap = await getAdminDb().collection(CONTACTS_COLLECTION).limit(limit).get();
-  return snap.docs.map((d) => toContact(d.id, d.data()));
+  const r = await getDb().query<{ id: string; data: Doc }>('select id, data from crm_contacts order by created_at, id limit $1', [limit]);
+  return r.rows.map((row) => toContact(row.id, row.data));
 }
 
 export async function getContact(id: string): Promise<ContactRecord | null> {
-  const snap = await getAdminDb().collection(CONTACTS_COLLECTION).doc(id).get();
-  return snap.exists ? toContact(snap.id, snap.data()!) : null;
+  const data = await getDoc('crm_contacts', id);
+  return data ? toContact(id, data) : null;
+}
+
+async function findOne(field: 'token' | 'email', value: string): Promise<ContactRecord | null> {
+  const r = await getDb().query<{ id: string; data: Doc }>(`select id, data from crm_contacts where data->>'${field}' = $1 limit 1`, [value]);
+  return r.rows[0] ? toContact(r.rows[0].id, r.rows[0].data) : null;
 }
 
 export async function findContactByToken(token: string): Promise<ContactRecord | null> {
   if (!/^[a-f0-9]{32}$/i.test(token)) return null;
-  const snap = await getAdminDb().collection(CONTACTS_COLLECTION).where('token', '==', token).limit(1).get();
-  return snap.empty ? null : toContact(snap.docs[0].id, snap.docs[0].data());
+  return findOne('token', token);
 }
 
 export async function findContactByEmail(email: string): Promise<ContactRecord | null> {
   const e = email.trim().toLowerCase();
   if (!e) return null;
-  const snap = await getAdminDb().collection(CONTACTS_COLLECTION).where('email', '==', e).limit(1).get();
-  return snap.empty ? null : toContact(snap.docs[0].id, snap.docs[0].data());
+  return findOne('email', e);
 }
 
 export async function patchContact(id: string, patch: Record<string, unknown>) {
-  await getAdminDb().collection(CONTACTS_COLLECTION).doc(id).update({ ...patch, updatedAt: nowIso() });
+  await patchDoc('crm_contacts', id, { ...patch, updatedAt: nowIso() });
 }
 
 export async function setContactStatus(id: string, status: ContactStatus, note: string, by: 'ken' | 'system' | 'contact' = 'system') {
@@ -53,22 +57,21 @@ export async function setContactStatus(id: string, status: ContactStatus, note: 
  * Upsert import rows. Existing contacts are matched by email (or phone when
  * there is no email) and only the review fields (segment, consent, exclude,
  * pastClient, tags) are refreshed, so campaign state survives re-imports.
+ *
+ * The whole batch is written in one transaction, as two set-based statements,
+ * so an import is all-or-nothing and costs two round trips however many rows
+ * it carries.
  */
 export async function importContacts(rows: ContactImportRow[], batch: string) {
-  const db = getAdminDb();
   const existing = await listContacts();
   const byEmail = new Map(existing.filter((c) => c.email).map((c) => [c.email, c]));
   const byPhone = new Map(existing.filter((c) => !c.email && c.phone).map((c) => [digits(c.phone), c]));
   let created = 0;
   let updated = 0;
   let skipped = 0;
-  let writer = db.batch();
-  let pending = 0;
-  const flush = async () => {
-    if (pending) await writer.commit();
-    writer = db.batch();
-    pending = 0;
-  };
+  const inserts: { id: string; data: ContactDoc; createdAt: string }[] = [];
+  const updates = new Map<string, ContactDoc>();
+
   for (const r of rows) {
     const email = (r.email ?? '').toLowerCase();
     const phone = (r.phone ?? '').trim();
@@ -92,7 +95,15 @@ export async function importContacts(rows: ContactImportRow[], batch: string) {
       if (r.exclude && match.status === 'active') patch.status = 'excluded';
       if (!r.exclude && match.status === 'excluded') patch.status = 'active';
       if (phone && !match.phone) patch.phone = phone;
-      writer.update(db.collection(CONTACTS_COLLECTION).doc(match.id), patch as FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>);
+      // Fold the patch into the in-memory copy so a later row for the same contact builds on it.
+      const { id, ...current } = match;
+      const next = applyPatch(current as unknown as Doc, patch) as unknown as ContactDoc;
+      const merged: ContactRecord = { id, ...next };
+      if (merged.email) byEmail.set(merged.email, merged);
+      else byPhone.set(digits(merged.phone), merged);
+      const pendingInsert = inserts.find((i) => i.id === id);
+      if (pendingInsert) pendingInsert.data = next;
+      else updates.set(id, next);
       updated += 1;
     } else {
       const doc: ContactDoc = {
@@ -114,16 +125,31 @@ export async function importContacts(rows: ContactImportRow[], batch: string) {
         createdAt: at,
         updatedAt: at,
       };
-      const ref = db.collection(CONTACTS_COLLECTION).doc();
-      writer.set(ref, doc);
-      if (email) byEmail.set(email, { id: ref.id, ...doc });
-      else byPhone.set(digits(phone), { id: ref.id, ...doc });
+      const id = newId();
+      inserts.push({ id, data: doc, createdAt: at });
+      if (email) byEmail.set(email, { id, ...doc });
+      else byPhone.set(digits(phone), { id, ...doc });
       created += 1;
     }
-    pending += 1;
-    if (pending >= 400) await flush();
   }
-  await flush();
+
+  if (inserts.length || updates.size) {
+    await getDb().tx(async (q) => {
+      if (inserts.length) {
+        await q.query(
+          `insert into crm_contacts (id, data, created_at)
+           select e->>'id', e->'data', (e->>'createdAt')::timestamptz from jsonb_array_elements($1::text::jsonb) e`,
+          [JSON.stringify(inserts)],
+        );
+      }
+      if (updates.size) {
+        await q.query(
+          `update crm_contacts c set data = e->'data' from jsonb_array_elements($1::text::jsonb) e where c.id = e->>'id'`,
+          [JSON.stringify([...updates].map(([id, data]) => ({ id, data })))],
+        );
+      }
+    });
+  }
   return { created, updated, skipped };
 }
 
@@ -147,12 +173,11 @@ export interface CampaignSystemState {
 const DEFAULT_STATE: CampaignSystemState = { hourlyCap: 8, paused: false, enabledSteps: ['e1'], lastRunAt: null, lastRunSent: 0, sentToday: 0, sentTodayDate: '' };
 
 export async function getCampaignState(): Promise<CampaignSystemState> {
-  const snap = await getAdminDb().doc(SYSTEM_DOC).get();
-  return { ...DEFAULT_STATE, ...(snap.exists ? (snap.data() as Partial<CampaignSystemState>) : {}) };
+  return { ...DEFAULT_STATE, ...((await getState(SYSTEM_KEY)) as Partial<CampaignSystemState>) };
 }
 
 export async function setCampaignState(patch: Partial<CampaignSystemState>) {
-  await getAdminDb().doc(SYSTEM_DOC).set(patch, { merge: true });
+  await mergeState(SYSTEM_KEY, patch as Doc);
 }
 
 export function summarize(contacts: ContactRecord[], campaignId: string, state: CampaignSystemState, provider: string | null): DatabaseStats {
